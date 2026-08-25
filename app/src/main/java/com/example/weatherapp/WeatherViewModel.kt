@@ -1,37 +1,33 @@
 package com.example.weatherapp
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.weatherapp.api.Constant
 import com.example.weatherapp.api.NetworkResponse
-import com.example.weatherapp.api.RetrofitInstance
-import com.example.weatherapp.api.WeatherModel
+import com.example.weatherapp.api.WeatherResponse
+import com.example.weatherapp.api.WeatherApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class WeatherViewModel :ViewModel() {
+class WeatherViewModel : ViewModel() {
 
-    private val weatherApi = RetrofitInstance.weatherApi
-    private val _weatherResult = MutableLiveData<NetworkResponse<WeatherModel>>()
-    val weatherResult: LiveData<NetworkResponse<WeatherModel>> = _weatherResult
+    private val _weatherData = MutableStateFlow<NetworkResponse<WeatherResponse>>(NetworkResponse.Idle)
+    val weatherData: StateFlow<NetworkResponse<WeatherResponse>> = _weatherData
+    private val weatherApi = WeatherApi.create()
 
-    fun getData(city: String) {
-        _weatherResult.value = NetworkResponse.Loading
+    fun getWeatherData(city: String, apiKey: String) {
         viewModelScope.launch {
-            try {
-                val response = weatherApi.getWeather(Constant.apiKey, city)
-                if (response.isSuccessful) {
-                    response.body()?.let {
-                        _weatherResult.value = NetworkResponse.Success(it)
-                    }
-                } else {
-                    _weatherResult.value = NetworkResponse.Error("Failed to load data")
-                }
-            } catch (e: Exception) {
-                _weatherResult.value = NetworkResponse.Error("Failed to load data")
-            }
 
+            _weatherData.value = NetworkResponse.Loading
+
+            try {
+                val response = weatherApi.getWeather(city, apiKey)
+                _weatherData.value = NetworkResponse.Success(response)
+            } catch (e: Exception) {
+                _weatherData.value = NetworkResponse.Error(
+                    message = e.message ?: "Something went wrong"
+                )
+            }
         }
     }
 
